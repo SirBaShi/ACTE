@@ -197,7 +197,7 @@ class OpenAIClient(LLMClient):
         return key
 
     def generate(self, system_prompt: str, user_prompt: str,
-                 temperature: float = 0.7, max_tokens: int = 1024) -> str:
+                 temperature: float = 0.7, max_tokens: int = 16000) -> str:
         def _call():
             response = self.client.chat.completions.create(
                 model=self.model,
@@ -208,7 +208,15 @@ class OpenAIClient(LLMClient):
                 temperature=temperature,
                 max_tokens=max_tokens
             )
-            return response.choices[0].message.content.strip()
+            # Handle case where content might be empty due to truncation or reasoning-only output
+            content = response.choices[0].message.content
+            if not content or len(content.strip()) == 0:
+                # If content is empty, try to get the reasoning or raise a more informative error
+                finish_reason = response.choices[0].finish_reason
+                logger.warning(f"Empty content received from API. Finish reason: {finish_reason}")
+                if finish_reason == 'length':
+                    logger.warning("Response was truncated due to max_tokens limit. Consider increasing max_tokens.")
+            return content.strip() if content else ""
 
         return self._retry_with_backoff(_call)
 

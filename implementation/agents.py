@@ -70,12 +70,15 @@ class ATCEAgent:
         self.system_prompt = system_prompt
         self.agent_name = agent_name
 
-    def generate(self, user_prompt: str, temperature: float = 0.7) -> str:
+    def generate(self, user_prompt: str, temperature: float = 0.7, max_tokens: int = None) -> str:
         logger.info(f"[{self.agent_name}] Generating response...")
+        kwargs = {'temperature': temperature}
+        if max_tokens is not None:
+            kwargs['max_tokens'] = max_tokens
         response = self.llm.generate(
             system_prompt=self.system_prompt,
             user_prompt=user_prompt,
-            temperature=temperature
+            **kwargs
         )
         logger.info(f"[{self.agent_name}] Response generated ({len(response)} chars)")
         return response
@@ -140,7 +143,7 @@ Identify:
 For each flaw, suggest a specific fix.
 Be harsh but constructive."""
 
-        return self.generate(user_prompt)
+        return self.generate(user_prompt, max_tokens=8192)
 
 
 class Engineer(ATCEAgent):
@@ -171,7 +174,7 @@ Write Python code that:
 
 Output ONLY the function body (no markdown, no function signature)."""
 
-        return self.generate(user_prompt, temperature=0.3)  # Lower temp for code stability
+        return self.generate(user_prompt, temperature=0.3, max_tokens=4096)  # Lower temp for code stability
 
 
 # ========== Agent Factory ==========

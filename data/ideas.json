@@ -13,5 +13,65 @@
     },
     "created_at": "2026-03-18T14:58:30.671380",
     "iteration": 0
+  },
+  {
+    "id": 1,
+    "idea": "Adopt a hybrid adaptive strategy that blends Best Fit, First Fit, and Worst Fit with dynamic thresholds and a stability guard. For each arriving item, classify size as small (≤0.25), medium (0.25–0.62), or large (>0.62). Maintain a rolling window of the last 50 placements to compute the small-to-large ratio R. Set base thresholds: BF_thresh = 0.63, Util_thresh = 0.82, and Rem_min = 0.28. If R > 1.25, nudge thresholds upward: BF_thresh = min(BF_thresh + 0.03, 0.70) and Util_thresh = min(Util_thresh + 0.02, 0.88). If R < 0.75, nudge thresholds downward: BF_thresh = max(BF_thresh − 0.02, 0.58) and Util_thresh = max(Util_thresh − 0.01, 0.78). Decision rules: place with Best Fit if the item is large (s > BF_thresh) or if the current average bin utilization across all open bins exceeds Util_thresh; otherwise use First Fit. When using Best Fit, after selecting the candidate bin, compute leftover = bin.remaining_space − s. If leftover < Rem_min (dynamic, e.g., Rem_min = 0.25 + 0.04*(Util_thresh − 0.80)), switch to Worst Fit by placing into the bin with the largest remaining space that can accommodate the item; if no bin can accommodate it, open a new bin. To prevent thrashing, require at least 5 items since the last strategy switch before applying threshold-driven changes. Treat very small items (s ≤ 0.15) as First Fit by default, unless thresholds strongly favor Best Fit. Additionally, monitor overall average bin utilization; if it falls below 0.60, temporarily bias toward Best Fit by increasing Util_thresh by 0.01 for the next 20 items.",
+    "critique": "",
+    "code": "",
+    "score": null,
+    "metadata": {
+      "iteration": 1,
+      "demo": true,
+      "model": "gpt-5-nano",
+      "duration_sec": 74.66478514671326
+    },
+    "created_at": "2026-04-14T07:46:45.845758",
+    "iteration": 1
+  },
+  {
+    "id": 2,
+    "idea": "Hybrid adaptive BF/FF/WF strategy with rolling-window statistics and stability guards\n\n- Use a rolling window W = 60 placements to compute R = (count of small items) / (count of large items). Classify sizes as small s ≤ 0.25, medium 0.25 < s ≤ 0.62, large s > 0.62.\n\n- Base thresholds: BF_thresh = 0.63, Util_thresh = 0.82, Rem_min = 0.25. Dynamic minimum remainder for decision making: Rem_min_dynamic = max(0.20, Rem_min + 0.04 × (Util_thresh − 0.80)).\n\n- Threshold nudges driven by R (only if at least 6 placements have occurred since the last threshold change):\n  - If R > 1.25: BF_thresh := min(BF_thresh + 0.04, 0.70); Util_thresh := min(Util_thresh + 0.03, 0.90).\n  - If R < 0.75: BF_thresh := max(BF_thresh − 0.03, 0.58); Util_thresh := max(Util_thresh − 0.02, 0.75).\n\n- Very small items (s ≤ 0.15) are placed by First Fit by default.\n\n- Decision rule for each arriving item:\n  - Let U_avg be the current average utilization across all open bins.\n  - If s > BF_thresh OR U_avg > Util_thresh, place with Best Fit (tightest fit into the bin with the least remaining space that can hold s);\n  - Otherwise place with First Fit.\n\n- After a Best Fit placement:\n  - Compute leftover = bin.remaining − s. If leftover < Rem_min_dynamic, switch to Worst Fit by placing into the bin with the largest remaining space that can accommodate s; if no bin can accommodate s, open a new bin.\n\n- When using Worst Fit, select the open bin with the largest remaining space that fits s; if none exists, open a new bin.\n\n- Thrash-prevention and stability:\n  - Threshold-driven changes are only allowed if at least 6 items have passed since the last such change.\n  - Maintain a short streak of the last few strategy choices (e.g., last 4 placements). If all four used the same strategy (BF, FF, or WF), continue with that strategy for the next item unless the size clearly violates the current decision rule.\n\n- Utilization-based bias and bin-growth control:\n  - If the overall average utilization across open bins drops below 0.58, temporarily bias toward Best Fit by increasing Util_thresh by 0.01 for the next 25 items.\n  - Track the number of new bins opened in the last 100 items. If this count exceeds 25, reduce BF_thresh by 0.02 to curb bin proliferation.\n\n- Post-placement update:\n  - After every placement, update the rolling window counts, U_avg, and the small/large counts used to compute R for the next decision cycle.",
+    "critique": "",
+    "code": "",
+    "score": null,
+    "metadata": {
+      "iteration": 1,
+      "demo": true,
+      "model": "gpt-5-nano",
+      "duration_sec": 74.88716077804565
+    },
+    "created_at": "2026-04-14T07:48:55.627314",
+    "iteration": 2
+  },
+  {
+    "id": 3,
+    "idea": "Create a three-way hybrid strategy (Best Fit, First Fit, Worst Fit) with a rolling-window adaptive framework that blends size-based classification, dynamic thresholds, and stability guards.\n\nKey components\n- Rolling window and classification: Maintain a window of the last 60 placements to compute R = count(small)/count(large), with sizes defined as small s ≤ 0.25, medium 0.25 < s ≤ 0.62, large s > 0.62. Track current open bins and their remaining spaces; compute U_avg as the average utilization across open bins.\n- Base thresholds and dynamic remainder: Set BF_thresh = 0.63, Util_thresh = 0.82, Rem_min = 0.25. Derive Rem_min_dynamic = max(0.20, Rem_min + 0.04 × (Util_thresh − 0.80)).\n- Threshold nudges driven by R: If at least 6 placements have elapsed since the last threshold update:\n  - If R > 1.25: BF_thresh := min(BF_thresh + 0.04, 0.70); Util_thresh := min(Util_thresh + 0.02, 0.88).\n  - If R < 0.75: BF_thresh := max(BF_thresh − 0.03, 0.58); Util_thresh := max(Util_thresh − 0.01, 0.78).\n- Very small items handling: If s ≤ 0.15, place by First Fit by default (to avoid thrash on tiny items).\n- Decision rule for each arriving item:\n  - Let s be item size and U_avg the current average bin utilization.\n  - If s > BF_thresh OR U_avg > Util_thresh, choose Best Fit (tightest fit into the bin with the least remaining space that can hold s).\n  - Otherwise, choose First Fit.\n- Post-Best-Fit adjustment (remainder handling): After a Best Fit placement, compute leftover = bin.remaining − s. If leftover < Rem_min_dynamic, switch to Worst Fit by placing into the open bin with the largest remaining space that can accommodate s; if no bin can fit, open a new bin.\n- Worst Fit behavior: When using Worst Fit, select the open bin with the largest remaining space that fits s; if none exists, open a new bin.\n- Stability guards to prevent thrashing:\n  - Threshold-driven changes are allowed only if at least 6 items have passed since the last change.\n  - Maintain a short history of the last 4 chosen strategies. If all four were the same (BF, FF, or WF), continue with that strategy for the next item unless the decision rule clearly contradicts current conditions.\n- Utilization-based bias and growth control:\n  - If the overall average utilization across open bins drops below 0.58, temporarily bias toward Best Fit by increasing Util_thresh by 0.01 for the next 25 items.\n  - Track the number of new bins opened in the last 100 items; if this count exceeds 25, reduce BF_thresh by 0.02 to curb excessive bin proliferation.\n- Dynamic updates and sustainability:\n  - After every placement, update the rolling window counts, U_avg, and the small/large counts used to compute R for the next decision cycle.\n  - Rem_min_dynamic is recalculated as Util_thresh changes, ensuring the remainder threshold remains aligned with current utilization targets.\n\nOverall behavior\n- Prefer Best Fit when items are large or the system is highly utilized, but fall back to First Fit for mid/low-utilization periods and very small items to keep pace.\n- Use Worst Fit selectively to rebalance space when a Best Fit would leave a tiny unusable remainder.\n- Adapt thresholds gradually based on recent item size mix and utilization, with safeguards to prevent rapid oscillations and bin overgrowth.",
+    "critique": "",
+    "code": "",
+    "score": null,
+    "metadata": {
+      "iteration": 1,
+      "demo": true,
+      "model": "gpt-5-nano",
+      "duration_sec": 103.80243062973022
+    },
+    "created_at": "2026-04-14T07:53:47.328281",
+    "iteration": 3
+  },
+  {
+    "id": 4,
+    "idea": "Proposed strategy: a Hybrid Adaptive BF/FF/WF with rolling-window statistics, stability guards, and turnover control\n\n- Rolling statistics and classification:\n  - Maintain a rolling window of the last 70 placements to compute R = (count of small items) / (count of large items) and U_avg = average utilization across open bins.\n  - Classify incoming item: small (s ≤ 0.25), medium (0.25 < s ≤ 0.62), large (s > 0.62).\n  - Track threshold values with exponential smoothing (EMA) to avoid abrupt changes: BF_thresh, Util_thresh, and Rem_min_dynamic (computed as Rem_min_dynamic = max(0.20, 0.25 + 0.04 × (Util_thresh − 0.80)) with a smoothing factor of 0.2 on each update).\n\n- Base decision rules (dynamic thresholds drive the default behavior):\n  - If s > BF_thresh OR U_avg > Util_thresh, place with Best Fit (tightest fit into the least remaining space bin that can accommodate s).\n  - Otherwise place with First Fit.\n\n- Remainder handling after Best Fit:\n  - After a BF placement, compute leftover = bin.remaining − s. If leftover < Rem_min_dynamic, switch to Worst Fit by placing into the open bin with the largest remaining space that can accommodate s; if no bin can fit, open a new bin.\n\n- Behavior when using Worst Fit:\n  - Select the open bin with the largest remaining space that fits s; if none exists, open a new bin.\n\n- Dynamic nudges and stability guards:\n  - Nudges to BF_thresh and Util_thresh based on R (only applied if at least 8 items since the last change):\n    - If R > 1.3: BF_thresh := min(BF_thresh + 0.05, 0.72); Util_thresh := min(Util_thresh + 0.03, 0.88).\n    - If R < 0.6: BF_thresh := max(BF_thresh − 0.04, 0.58); Util_thresh := max(Util_thresh − 0.02, 0.75).\n  - Thrash-prevention and stability:\n    - Maintain the last 5 strategy choices. If all last 5 decisions used the same strategy (BF, FF, or WF), lock in that strategy for the next item unless the item clearly violates the current decision rule (i.e., it would trivially trigger a switch under the base rules).\n    - Only allow threshold-driven changes if at least 8 items have passed since the last change.\n  - Bin-growth control:\n    - If the number of new bins opened in the last 100 items exceeds 22, reduce BF_thresh by 0.03 to curb bin proliferation.\n  - Utilization bias on stress or lull:\n    - If U_avg falls below 0.60, bias toward BF by increasing Util_thresh by 0.015 for the next 30 items.\n    - If U_avg rises above 0.90, bias toward FF/WF by reducing BF_thresh by 0.02 for the next 25 items, preventing over-concentration of items into few bins.\n\n- Small-item default and adaptive bias:\n  - Very small items (s ≤ 0.15) favor First Fit by default, unless the rolling ratio R indicates heavy skew toward small items and thresholds have been nudged upward, in which case BF may be selectively activated for such items to improve packing density.\n\n- Special consolidation and fragmentation awareness:\n  - After placing an item, if two open bins have remaining spaces that are nearly identical within a small delta (e.g., ±0.01) and both can fit the same upcoming item, prefer the bin with the tighter remaining space (BF behavior) to reduce fragmentation and leftover small slivers.\n\n- Update and vigilance:\n  - After every placement, update the rolling window counts, U_avg, and R for the next decision cycle; recalculate Rem_min_dynamic and apply any EMA-adjusted thresholds.\n  - Periodically (e.g., every 50 items), re-evaluate base thresholds to avoid drift beyond reasonable bounds, ensuring BF_thresh stays roughly between 0.58 and 0.72 and Util_thresh between 0.75 and 0.88.\n\nThis strategy blends Best Fit, First Fit, and Worst Fit with adaptive, window-based statistics, stability guards to prevent thrashing, and controlled threshold nudges tied to recent item-size distributions and bin utilization. It emphasizes density when the system is underutilized, guards against rapid oscillations, and adds fragmentation-aware tie-breaking to maintain long-term packing efficiency.",
+    "critique": "",
+    "code": "",
+    "score": null,
+    "metadata": {
+      "iteration": 1,
+      "demo": true,
+      "model": "gpt-5-nano",
+      "duration_sec": 125.46184849739075
+    },
+    "created_at": "2026-04-14T07:57:57.569099",
+    "iteration": 4
   }
 ]
