@@ -171,23 +171,29 @@ class OpenRouterClient(LLMClient):
 
 
 class OpenAIClient(LLMClient):
-    """OpenAI API Client (GPT-4, GPT-3.5, etc.) - Kept for reference"""
+    """OpenAI API Client (GPT-4, GPT-3.5, etc.) with custom base_url support"""
 
     def __init__(self, api_key: Optional[str] = None,
-                 model: str = "gpt-4o", max_retries: int = 3):
+                 model: str = "gpt-5-nano", max_retries: int = 3,
+                 base_url: str = "https://api.bltcy.ai/v1"):
         super().__init__(api_key, max_retries)
         self.model = model
+        self.base_url = base_url
 
         try:
             from openai import OpenAI
-            self.client = OpenAI(api_key=self.api_key)
+            self.client = OpenAI(
+                api_key=self.api_key,
+                base_url=self.base_url,
+                timeout=120,
+            )
         except ImportError:
             raise ImportError("Please install openai: pip install openai")
 
     def _get_api_key(self) -> str:
-        key = os.environ.get("OPENAI_API_KEY")
+        key = constants.OPENAI_API_KEY
         if not key:
-            raise ValueError("OPENAI_API_KEY not found in environment variables")
+            raise ValueError("OPENAI_API_KEY not found in environment variables or constants")
         return key
 
     def generate(self, system_prompt: str, user_prompt: str,
@@ -207,12 +213,12 @@ class OpenAIClient(LLMClient):
         return self._retry_with_backoff(_call)
 
 
-def create_llm_client(provider: str = "openrouter", **kwargs) -> LLMClient:
+def create_llm_client(provider: str = "openai", **kwargs) -> LLMClient:
     """
     Factory function to create LLM client.
 
     Args:
-        provider: "openrouter", "openai", or "claude"
+        provider: "openrouter" or "openai"
         **kwargs: Additional arguments passed to client constructor
 
     Returns:
@@ -220,8 +226,7 @@ def create_llm_client(provider: str = "openrouter", **kwargs) -> LLMClient:
     """
     providers = {
         "openrouter": OpenRouterClient,
-        # "openai": OpenAIClient,
-        # "open_ai": OpenAIClient,  # Alias
+        "openai": OpenAIClient,
     }
 
     if provider.lower() not in providers:

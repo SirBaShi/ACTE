@@ -30,10 +30,11 @@ def setup_logging(log_file: str = "logs/atce_run.log"):
     return logging.getLogger(__name__)
 
 
-def run_atce_demo(llm_provider: str = "openrouter",
-                  model: str = '',
+def run_atce_demo(llm_provider: str = "openai",
+                  model: str = "gpt-5-nano",
                   num_iterations: int = 3,
-                  temperature: float = 0.7):
+                  temperature: float = 0.7,
+                  base_url: str = "https://api.bltcy.ai/v1"):
     logger = logging.getLogger(__name__)
 
     print("\n" + "=" * 70)
@@ -51,6 +52,8 @@ def run_atce_demo(llm_provider: str = "openrouter",
         llm_kwargs = {'provider': llm_provider}
         if model:
             llm_kwargs['model'] = model
+        if base_url:
+            llm_kwargs['base_url'] = base_url
         llm_client = create_llm_client(**llm_kwargs)
         logger.info("LLM client initialized successfully")
     except Exception as e:
@@ -146,10 +149,11 @@ def run_atce_demo(llm_provider: str = "openrouter",
 
 def main():
     parser = argparse.ArgumentParser(description="ATCE Demo Run")
-    parser.add_argument("--provider", type=str, default="openrouter", choices=["openrouter", "openai"])
-    parser.add_argument("--model", type=str, default="openrouter/free")
+    parser.add_argument("--provider", type=str, default="openai", choices=["openrouter", "openai"])
+    parser.add_argument("--model", type=str, default="gpt-5-nano")
     parser.add_argument("--iterations", type=int, default=3)
     parser.add_argument("--temperature", type=float, default=0.7)
+    parser.add_argument("--base-url", type=str, default="https://api.bltcy.ai/v1")
     parser.add_argument("--log-file", type=str, default="logs/atce_run.log")
 
     args = parser.parse_args()
@@ -161,7 +165,8 @@ def main():
             llm_provider=args.provider,
             model=args.model,
             num_iterations=args.iterations,
-            temperature=args.temperature
+            temperature=args.temperature,
+            base_url=args.base_url
         )
         logger.info(f"Demo completed successfully with {len(results)} iterations")
     except Exception as e:
