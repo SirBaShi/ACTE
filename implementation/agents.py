@@ -96,7 +96,7 @@ class Architect(ATCEAgent):
         if previous_ideas:
             ideas_text = ""
             for i, idea in enumerate(previous_ideas):
-                score_info = f" (Score: {previous_scores[i]:.4f})" if previous_scores else ""
+                score_info = f" (Score: {previous_scores[i]:.4f})" if previous_scores and previous_scores[i] is not None else ""
                 ideas_text += f"{i + 1}. {idea}{score_info}\n"
 
             user_prompt = f"""Previous successful heuristic strategies:
